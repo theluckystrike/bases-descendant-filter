@@ -1,5 +1,5 @@
-import { PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
-import { sponsorsSettingItems } from './license/github-obsidian';
+import { PluginSettingTab, type SettingDefinitionItem, type Setting } from 'obsidian';
+import { sponsorsSettingItems, proNoticeKind, renderProValueCard } from './license/github-obsidian';
 import type BasesDescendantFilterPlugin from './main';
 import { PRO_UI } from './pro';
 import { helloSettingItems } from './hello/settings';
@@ -12,6 +12,7 @@ export class BasesDescendantFilterSettingTab extends PluginSettingTab {
 
  productSettingDefinitions(): SettingDefinitionItem[] {
   return [
+   { name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'bases-descendant-filter', surface: 'settings', detail: PRO_UI.proSummary }); } },
    { name: 'Descendant view', desc: 'Add a Descendant view to a base. Choose a root note and its parent-link property in the view options.' },
    ...sponsorsSettingItems(this.plugin.pro!, PRO_UI),
   ];

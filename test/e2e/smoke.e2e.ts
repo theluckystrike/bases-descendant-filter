@@ -9,6 +9,22 @@ async function paths(): Promise<string[]> {
 async function waitPaths(expected: string[]): Promise<void> {
  await browser.waitUntil(async () => JSON.stringify(await paths()) === JSON.stringify(expected), { timeout: 15000, timeoutMsg: `Expected descendants ${expected.join(', ')}` });
 }
+async function clickStableButton(selector: string): Promise<void> {
+ await browser.waitUntil(
+  async () => {
+   const button = browser.$(selector);
+   if (!(await button.isExisting())) return false;
+   try {
+    await button.click();
+    return true;
+   } catch (err) {
+    if (String(err).includes('stale element reference')) return false;
+    throw err;
+   }
+  },
+  { timeout: 10000, interval: 100, timeoutMsg: `Could not click ${selector}` },
+ );
+}
 describe(`${pluginId} real parent traversal`, function () {
  it('loads and reloads without captured errors', async () => { expect(await reloadPlugin(pluginId)).toEqual({ enabled: true, reloaded: true, errors: [] }); });
  it('finds grandchildren and second-parent links without using body mentions', async () => {
@@ -28,13 +44,22 @@ describe(`${pluginId} real parent traversal`, function () {
  });
  it('handles a cycle without repeating output rows', async () => {
   await obsidianPage.write('DescendantInputs/Root.md', note(['Leaf'], 'root'));
+  await browser.waitUntil(
+   async () => browser.executeObsidian(({ app }) => {
+    const file = app.vault.getFileByPath('DescendantInputs/Root.md');
+    const parents = file ? app.metadataCache.getFileCache(file)?.frontmatter?.parents : null;
+    return Array.isArray(parents) && parents.includes('[[Leaf]]');
+   }),
+   { timeout: 10000, interval: 50, timeoutMsg: 'Root.md cycle frontmatter did not index' },
+  );
+  await browser.pause(250);
   await waitPaths(['DescendantInputs/Leaf.md', 'DescendantInputs/Shared.md']);
  });
  it('guards the route button while signed out', async () => {
   await browser.executeObsidian(({ app }) => {
    (app as unknown as { plugins: { plugins: Record<string, { pro: { signOut(): void } }> } }).plugins.plugins['bases-descendant-filter']!.pro.signOut();
   });
-  await browser.$('.workspace-leaf.mod-active .bases-descendant-filter tbody button').click();
+  await clickStableButton('.workspace-leaf.mod-active .bases-descendant-filter tbody button');
   await browser.waitUntil(async () => (await lastNotice()).includes('Pro is needed to explain a route'), { timeout: 5000 });
   expect(await browser.$('.bdf-route').isExisting()).toBe(false);
  });
@@ -45,7 +70,7 @@ describe(`${pluginId} real parent traversal`, function () {
    p.pro.opts.http = async () => ({ status: 200, json: { data: { viewer: { login: 'test-reader' }, user: { sponsorshipForViewerAsSponsor: { isActive: true, isOneTimePayment: false, tier: { name: '$5 a month', monthlyPriceInCents: 500 } } } } } });
    app.secretStorage.setSecret('bases-descendant-filter-github-token', 'gho_' + '0'.repeat(36)); await p.pro.refreshNow();
   });
-  await browser.$('.workspace-leaf.mod-active .bases-descendant-filter tbody button').click(); await browser.$('.bdf-route').waitForExist({ timeout: 5000 });
+  await clickStableButton('.workspace-leaf.mod-active .bases-descendant-filter tbody button'); await browser.$('.bdf-route').waitForExist({ timeout: 5000 });
   const links = await browser.$$('.bdf-route li a'); expect(await links.map(link => link.getText())).toEqual(['DescendantInputs/Root.md', 'DescendantInputs/Bridge.md', 'DescendantInputs/Leaf.md']);
   await links[1]!.click();
   await browser.waitUntil(async () => browser.executeObsidian(({ app }) => app.workspace.getActiveFile()?.path === 'DescendantInputs/Bridge.md'), { timeout: 10000 });
