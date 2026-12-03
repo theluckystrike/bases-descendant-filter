@@ -5,5 +5,5 @@ export const SPONSORS: SponsorsConfig = {
 };
 export const PRO_UI = {
  proSummary: 'Pro explains a shortest parent-property route from the root to a matching note.',
- priceText: 'Sponsor $5 a month, or $15 once. When you have paid $15 in total, Pro stays on.',
+ priceText: 'Sponsor $29 once or $9 a month. When you have paid $29 in total, Pro stays on.',
 };
