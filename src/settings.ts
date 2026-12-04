@@ -14,7 +14,7 @@ export class BasesDescendantFilterSettingTab extends PluginSettingTab {
   return [
    { name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'bases-descendant-filter', surface: 'settings', detail: PRO_UI.proSummary }); } },
    { name: 'Descendant view', desc: 'Add a Descendant view to a base. Choose a root note and its parent-link property in the view options.' },
-   ...sponsorsSettingItems(this.plugin.pro!, PRO_UI),
+   ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
   ];
  }
 }

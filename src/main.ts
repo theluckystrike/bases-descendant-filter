@@ -29,7 +29,7 @@ export default class BasesDescendantFilterPlugin extends Plugin {
    void pro.refresh(); this.registerInterval(window.setInterval(() => void pro.refresh(), 6 * 60 * 60 * 1000));
   });
  }
- onunload(): void { this.disposed = true; for (const view of this.views) view.unload(); this.views.clear(); this.modal?.close(); this.modal = null; }
+ onunload(): void { this.disposed = true; for (const view of [...this.views]) view.unload(); this.views.clear(); this.modal?.close(); this.modal = null; this.pro = null; }
  showRoute(paths: string[]): boolean {
   if (this.disposed) return false;
   if (!this.pro?.isPro()) { showProNotice(this.pro, 'Pro is needed to explain a route.'); return false; }

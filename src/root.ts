@@ -4,13 +4,16 @@ import { FileValue, FileView, ListValue, StringValue, normalizePath, parseLinkte
 export function formulaRoot(app: App, result: Value | null, sourcePath: string): TFile | null {
  const value = result instanceof ListValue ? (result.length() === 1 ? result.get(0) : null) : result;
  if (value instanceof FileValue) {
-  const file = app.vault.getFileByPath(normalizePath(value.toString()));
+  const rawPath = value.toString().replace(/^\uFEFF/, '').trim();
+  if (!rawPath) return null;
+  const file = app.vault.getFileByPath(normalizePath(rawPath));
   return file?.extension === 'md' ? file : null;
  }
  // LinkValue inherits StringValue. Its public toString preserves wiki-link syntax.
  if (!(value instanceof StringValue)) return null;
- const text = value.toString().trim();
- const link = text.startsWith('[[') && text.endsWith(']]') ? text.slice(2, -2).split('|')[0]!.trim() : text;
+ const text = value.toString().replace(/^\uFEFF/, '').trim();
+ if (!text) return null;
+ const link = (text.startsWith('[[') && text.endsWith(']]') ? text.slice(2, -2).split('|')[0]!.trim() : text).replace(/\\/g, '/');
  const path = parseLinktext(link).path;
  const file = path ? app.metadataCache.getFirstLinkpathDest(path, sourcePath) : null;
  return file?.extension === 'md' ? file : null;

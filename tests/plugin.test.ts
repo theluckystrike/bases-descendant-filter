@@ -193,3 +193,41 @@ describe('formula roots', () => {
   expect(view.containerEl.querySelector('tbody tr')?.getAttribute('data-path')).toBe('R0.md');
  });
 });
+
+describe('defensive edge-case hardening', () => {
+ it('guards findDescendants and descendantRoute against null or malformed inputs', () => {
+  expect(findDescendants('', [])).toEqual([]);
+  expect(findDescendants('Root.md', null as unknown as [])).toEqual([]);
+  expect(findDescendants('Root.md', [null as unknown as { path: string; parents: string[] }, { path: 'Child.md', parents: [null as unknown as string, 'Root.md'] }])).toEqual([
+   { path: 'Root.md', depth: 0, via: null },
+   { path: 'Child.md', depth: 1, via: 'Root.md' },
+  ]);
+  expect(descendantRoute('', 'Child.md', [])).toEqual([]);
+  expect(descendantRoute('Root.md', 'Child.md', null as unknown as [])).toEqual([]);
+ });
+ it('handles UTF-8 BOM, blank strings, and Windows backslashes in parentLinkTexts and formulaRoot', () => {
+  expect(parentLinkTexts('   ')).toEqual({ links: [], invalid: 0 });
+  expect(parentLinkTexts('\uFEFF[[Folder\\Root|Alias]]')).toEqual({ links: ['Folder/Root'], invalid: 0 });
+  const { app } = setup([], { ...files, 'Folder/Sub.md': '# Sub' });
+  expect(formulaRoot(app as never, new StringValue('\uFEFF[[Folder\\Sub]]') as never, '')?.path).toBe('Folder/Sub.md');
+ });
+ it('ignores onDataUpdated before config is attached and trims padded root paths', () => {
+  const { app, plugin, view, config } = setup();
+  const bare = plugin.createView({} as never, document.body.createDiv());
+  bare.app = app as never; bare.data = view.data;
+  expect(() => bare.onDataUpdated()).not.toThrow();
+  bare.unload();
+  config.set(KEY.root, '  Root.md  ');
+  view.onDataUpdated();
+  expect(view.matches.map(e => e.file.path)).toEqual(['Leaf.md', 'Shared.md']);
+ });
+ it('clears pro reference and unloads all tracked views on onunload', () => {
+  const { app, plugin, view } = setup();
+  const second = plugin.createView({} as never, document.body.createDiv());
+  second.app = app as never; second.load();
+  plugin.onunload();
+  expect(plugin.pro).toBeNull();
+  expect(view.containerEl.isConnected).toBe(false);
+  expect(second.containerEl.isConnected).toBe(false);
+ });
+});

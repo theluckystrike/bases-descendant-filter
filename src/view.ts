@@ -38,18 +38,19 @@ export class DescendantView extends BasesView {
   };
   this.registerEvent(plugin.app.workspace.on('active-leaf-change', refreshFormula));
   this.registerEvent(plugin.app.workspace.on('file-open', refreshFormula));
-  this.register(() => { this.disposed = true; if (this.timer !== null) window.clearTimeout(this.timer); this.containerEl.remove(); });
+  this.register(() => { this.disposed = true; if (this.timer !== null) { window.clearTimeout(this.timer); this.timer = null; } this.containerEl.remove(); });
   if (plugin.pro) this.register(plugin.pro.onChange(() => this.onDataUpdated()));
  }
  onDataUpdated(): void {
-  if (this.disposed || !this.data) return;
+  if (this.disposed || !this.data || !this.config) return;
   this.containerEl.empty(); this.matches = []; this.found = [];
   const rawRoot = this.config.get(KEY.root);
   const formula = this.config.get(KEY.rootFormula);
   const fromFormula = typeof formula === 'string' && formula.trim().length > 0;
+  const trimmedRoot = typeof rawRoot === 'string' ? rawRoot.trim() : '';
   const file = fromFormula
    ? formulaRoot(this.app, this.config.getEvaluatedFormula(this, KEY.rootFormula), baseSourcePath(this.app, this.containerEl))
-   : typeof rawRoot === 'string' && rawRoot.trim() ? this.app.vault.getFileByPath(normalizePath(rawRoot)) ?? this.app.metadataCache.getFirstLinkpathDest(rawRoot, '') : null;
+   : trimmedRoot ? this.app.vault.getFileByPath(normalizePath(trimmedRoot)) ?? this.app.metadataCache.getFirstLinkpathDest(trimmedRoot, '') : null;
   const rootPath = file?.extension === 'md' ? file.path : '';
   if (rootPath !== this.root) this.page = 0;
   this.root = rootPath;
@@ -78,8 +79,9 @@ export class DescendantView extends BasesView {
   this.found = findDescendants(this.root, nodes);
   const reachable = new Map(this.found.map((note) => [note.path, note]));
   const seen = new Set<string>();
-  for (const group of this.data.groupedData) for (const entry of group.entries) {
-   const path = entry.file.path;
+  for (const group of this.data.groupedData ?? []) for (const entry of group.entries ?? []) {
+   const path = entry?.file?.path;
+   if (!path) continue;
    if (!seen.has(path) && reachable.has(path) && (path !== this.root || this.config.get(KEY.includeRoot) === true)) { seen.add(path); this.matches.push(entry); }
   }
   this.page = Math.min(this.page, Math.max(0, Math.ceil(this.matches.length / 100) - 1));
